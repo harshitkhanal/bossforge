@@ -2,31 +2,114 @@ import { useRef,useEffect } from "react";
 
 function BossForgeCanvas() { 
     const canvasRef = useRef(null)
-    
+    const keys = {
+        w:false,
+        a:false,
+        s:false,
+        d:false,
+    }
+
+    // Self Notes : 
+    /*
+    dt = t(curr) - t(prev) 
+    change in position = speed * dt 
+    so at 60 fps and speed = 200 , dt = 1/60 = 0.0167 => delX = 200 * 0.0167 = 3.34pixels 
+    */
+
+    const handleKeyDown = (e)=>{
+        keys[e.key.toLowerCase()] = true;
+    }
+    const handleKeyUp = (e) =>{
+        keys[e.key.toLowerCase()] = false
+    }
+
+    useEffect(()=>{
+        window.addEventListener("keydown",handleKeyDown)
+        window.addEventListener("keyup",handleKeyUp)
+    },[])
     useEffect(()=>{
         const canvas = canvasRef.current;
         const ctx = canvas.getContext("2d")
+        
+        let b_x = 600 ; 
+        let animationId;
+        let direction= 1
+        let prevTime =null
+        const speed = 300
+        let player = {x:200,y:240}
+        const gameloop = (currTime)=>{
+            ctx.clearRect(0,0,canvas.width,canvas.height)
+            const dt = prevTime === null ? 0 :Math.min((currTime - prevTime)/ 1000 , 0.05) ;
 
-        // Arena Background
-        ctx.fillStyle = "#0c0e14" 
-        ctx.fillRect(0,0,800,480)
+            prevTime = currTime; 
+            
+            b_x+= dt*speed*direction
 
-        // Arena border 
-        ctx.strokeStyle = "#6f7f96"
-        ctx.lineWidth = 3; 
-        ctx.strokeRect(10,10,780,460)
 
-        // Draw Player 
-        ctx.fillStyle = "#25a7df"
-        ctx.beginPath()
-        ctx.arc(200,240,15,0,Math.PI*2) 
-        ctx.fill()
+            // Nice term to remember : Clamping : Math.max(40,Math.min(b_x,760))
+            if (b_x >=760) {
+                b_x=760
+                direction =-1;
+            }else if (b_x <=40) {
+                b_x = 40 
+                direction = 1
+            }
 
-        // Draw Boss 
-        ctx.fillStyle = "#ef4444";
-        ctx.beginPath() 
-        ctx.arc(600,240,30,0,Math.PI*2) 
-        ctx.fill()
+            if (keys.w) {
+                player.y -= speed * dt;
+            }
+
+            if (keys.s) {
+                player.y += speed * dt;
+            }
+
+            if (keys.a) {
+                player.x -= speed * dt;
+            }
+
+            if (keys.d) {
+                player.x += speed * dt;
+            }
+            console.log(player)
+            if (player.x >=770 ) {
+                player.x = 770
+            }else if(player.x <=20){
+                player.x = 20
+            }
+             if (player.y >=450) {
+                player.y = 450
+            }else if (player.y <=20){
+                player.y = 20
+            }
+            // Arena Background
+            ctx.fillStyle = "#0c0e14" 
+            ctx.fillRect(0,0,800,480)
+
+            // Arena border 
+            ctx.strokeStyle = "#6f7f96"
+            ctx.lineWidth = 3; 
+            ctx.strokeRect(10,10,780,460)
+
+            // Draw Player 
+            ctx.fillStyle = "#25a7df"
+            ctx.beginPath()
+            ctx.arc(player.x,player.y,15,0,Math.PI*2) 
+            ctx.fill()
+
+            // Draw Boss 
+            ctx.fillStyle = "#ef4444";
+            ctx.beginPath() 
+            ctx.arc(b_x,240,30,0,Math.PI*2) 
+            ctx.fill()
+            animationId = requestAnimationFrame(gameloop)
+
+        }
+        animationId = requestAnimationFrame(gameloop)
+
+        return () =>{
+            cancelAnimationFrame(animationId)
+        }
+        
     },[])
 
 
