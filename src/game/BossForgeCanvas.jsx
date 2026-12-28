@@ -2,12 +2,12 @@ import { useRef,useEffect } from "react";
 
 function BossForgeCanvas() { 
     const canvasRef = useRef(null)
-    const keys = {
+    const keys = useRef({
         w:false,
         a:false,
         s:false,
         d:false,
-    }
+    })
 
     // Self Notes : 
     /*
@@ -16,16 +16,29 @@ function BossForgeCanvas() {
     so at 60 fps and speed = 200 , dt = 1/60 = 0.0167 => delX = 200 * 0.0167 = 3.34pixels 
     */
 
-    const handleKeyDown = (e)=>{
-        keys[e.key.toLowerCase()] = true;
-    }
+    const handleKeyDown = (e) => {
+    const key = e.key.toLowerCase();
+
+        if (key in keys.current) {
+            keys.current[key] = true;
+        }
+    };
     const handleKeyUp = (e) =>{
-        keys[e.key.toLowerCase()] = false
+       const key = e.key.toLowerCase();
+
+        if (key in keys.current) {
+            keys.current[key] = false;
+        }
     }
 
     useEffect(()=>{
         window.addEventListener("keydown",handleKeyDown)
         window.addEventListener("keyup",handleKeyUp)
+
+        return () => {
+        window.removeEventListener("keydown", handleKeyDown);
+        window.removeEventListener("keyup", handleKeyUp);
+    };
     },[])
     useEffect(()=>{
         const canvas = canvasRef.current;
@@ -47,30 +60,53 @@ function BossForgeCanvas() {
 
 
             // Nice term to remember : Clamping : Math.max(40,Math.min(b_x,760))
+            // Checking enemy boundary 
             if (b_x >=760) {
                 b_x=760
                 direction =-1;
             }else if (b_x <=40) {
                 b_x = 40 
                 direction = 1
+                }
+            
+            // Defining position vectors
+            let dx = 0 
+            let dy = 0 
+
+            // Updating position vectors based on Key input 
+
+            if (keys.current.w) {
+                dy -=1 
             }
 
-            if (keys.w) {
-                player.y -= speed * dt;
+            if (keys.current.s) {
+                dy+=1;
             }
 
-            if (keys.s) {
-                player.y += speed * dt;
+            if (keys.current.a) {
+                dx -= 1;
             }
 
-            if (keys.a) {
-                player.x -= speed * dt;
+            if (keys.current.d) {
+                dx += 1;
             }
 
-            if (keys.d) {
-                player.x += speed * dt;
+
+            // Before if the player tend to move diagonally , its 
+            // speed was rt(2) times which is unfair .
+            //  so Here comes the normalization
+            const magnitude = Math.sqrt(dx*dx+dy*dy)
+
+            if (magnitude>0) {
+                dx /= magnitude
+                dy/=magnitude
             }
-            console.log(player)
+
+            // Updating player position with normalized movement vector 
+            player.x += dx*speed*dt 
+            player.y += dy*speed*dt
+
+            // Checking player boundary
             if (player.x >=770 ) {
                 player.x = 770
             }else if(player.x <=20){
@@ -81,6 +117,7 @@ function BossForgeCanvas() {
             }else if (player.y <=20){
                 player.y = 20
             }
+
             // Arena Background
             ctx.fillStyle = "#0c0e14" 
             ctx.fillRect(0,0,800,480)
