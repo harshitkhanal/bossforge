@@ -31,13 +31,25 @@ function BossForgeCanvas() {
         }
     }
 
+    const handleBlur = () =>{
+        keys.current = {
+            w:false,
+            a:false, 
+            s:false, 
+            d:false
+        }
+    }
+
     useEffect(()=>{
         window.addEventListener("keydown",handleKeyDown)
         window.addEventListener("keyup",handleKeyUp)
+        // to handle tab switching while moving player 
+        window.addEventListener("blur", handleBlur);
 
         return () => {
         window.removeEventListener("keydown", handleKeyDown);
         window.removeEventListener("keyup", handleKeyUp);
+        window.removeEventListener("blur",handleBlur)
     };
     },[])
     useEffect(()=>{
@@ -48,18 +60,15 @@ function BossForgeCanvas() {
         let animationId;
         let direction= 1
         let prevTime =null
-        const speed = 300
+        const playerspeed = 300
+        const bossSpeed = 120
         let player = {x:200,y:240}
-        const gameloop = (currTime)=>{
-            ctx.clearRect(0,0,canvas.width,canvas.height)
-            const dt = prevTime === null ? 0 :Math.min((currTime - prevTime)/ 1000 , 0.05) ;
-
-            prevTime = currTime; 
-            
-            b_x+= dt*speed*direction
 
 
-            // Nice term to remember : Clamping : Math.max(40,Math.min(b_x,760))
+        // for updating character states
+        const update = (dt) =>{
+            b_x += dt*bossSpeed*direction
+              // Nice term to remember : Clamping : Math.max(40,Math.min(b_x,760))
             // Checking enemy boundary 
             if (b_x >=760) {
                 b_x=760
@@ -103,21 +112,16 @@ function BossForgeCanvas() {
             }
 
             // Updating player position with normalized movement vector 
-            player.x += dx*speed*dt 
-            player.y += dy*speed*dt
+            player.x += dx*playerspeed*dt 
+            player.y += dy*playerspeed*dt
 
-            // Checking player boundary
-            if (player.x >=770 ) {
-                player.x = 770
-            }else if(player.x <=20){
-                player.x = 20
-            }
-             if (player.y >=450) {
-                player.y = 450
-            }else if (player.y <=20){
-                player.y = 20
-            }
+              // Player boundary
+            player.x = Math.max(25, Math.min(player.x, 775));
+            player.y = Math.max(25, Math.min(player.y, 455));
+        }
 
+        // rendering entities 
+        const render = (ctx) => {
             // Arena Background
             ctx.fillStyle = "#0c0e14" 
             ctx.fillRect(0,0,800,480)
@@ -138,6 +142,14 @@ function BossForgeCanvas() {
             ctx.beginPath() 
             ctx.arc(b_x,240,30,0,Math.PI*2) 
             ctx.fill()
+        }
+        const gameloop = (currTime)=>{
+            const dt = prevTime === null ? 0 :Math.min((currTime - prevTime)/ 1000 , 0.05) ;
+
+            prevTime = currTime; 
+            update(dt)
+            render(ctx)
+          
             animationId = requestAnimationFrame(gameloop)
 
         }
