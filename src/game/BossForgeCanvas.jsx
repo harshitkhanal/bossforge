@@ -11,6 +11,7 @@ function BossForgeCanvas() {
         s:false,
         d:false,
     })
+    const isPaused = useRef(false)
 
     const gameStateRef = useRef("playing")
     const mouse = useRef({
@@ -79,6 +80,24 @@ function BossForgeCanvas() {
         window.removeEventListener("blur",handleBlur)
     };
     },[])
+
+    useEffect(()=>{
+        const handleVisibilityChange = ()=>{
+            isPaused.current = document.hidden
+            keys.current = {
+            w:false,
+            a:false, 
+            s:false, 
+            d:false
+        }
+        isPaused.current = document.hidden
+        document.addEventListener("visibilitychange",handleVisibilityChange)
+
+        return ()=>{
+            document.removeEventListener("visibilitychange",handleVisibilityChange)
+        }
+        }
+    },[])
     useEffect(()=>{
         const canvas = canvasRef.current;
         const ctx = canvas.getContext("2d")
@@ -90,19 +109,27 @@ function BossForgeCanvas() {
         const playerspeed = 300
         const bossSpeed = 160
         let player = {x:200,y:240}
+        let playerHP = 100
+
+        let attackTimer = 0 
+        let attackPhase = "idle"   // Phases : Idle(boss waiting to attack ) ->telegraph(warning zone is visible) --> detonate(attack is executing and can damage the player) 
+        let attackX = 0 
+        let attackY = 0 
+        const attackRadius = 50
+
         let aim = {x:0,y:0}
         let projectiles = []
         const projectileSpeed = 600
         let bossHP = 100 
 
 
+
         // for updating character states
         const update = (dt) =>{
             if (gameStateRef.current !== "playing") return;
-            if(bossHP===0 && gameState ==="playing") {
-                gameStateRef.current = "won"
-                setGameState("won")
-            }
+         
+
+
             // Stop the boss if helth drops below 0 
             if (bossHP >0) { 
                 b_x += dt*bossSpeed*direction
@@ -115,6 +142,42 @@ function BossForgeCanvas() {
                 direction = 1
                 }
             }
+
+            if(attackPhase=="idle") {
+                attackTimer +=dt 
+                if(attackTimer >= 2) {
+                    attackPhase = "telegraph" 
+                    attackX = player.x 
+                    attackY = player.y
+                    attackTimer= 0
+                }
+            }
+            if (attackPhase ==="telegraph") {
+                attackTimer+=dt
+                    
+                
+                if (attackTimer >=1) {
+                    attackPhase = "detonate" 
+                    attackTimer = 0 
+                }
+            }
+
+            if (attackPhase==="detonate") {
+                const distance = Math.sqrt((attackX-player.x)**2 + (attackY-player.y)**2) 
+                if (distance <=attackRadius) {
+                    playerHP = Math.max(0,playerHP-25)
+                    console.log(playerHP) 
+                    
+                }
+                attackPhase="idle"
+
+                attackTimer = 0
+            }
+
+            if (playerHP === 0 && gameStateRef.current === "playing") {
+                    gameStateRef.current = "lost";
+                    setGameState("lost");
+                }
 
               // Nice term to remember : Clamping : Math.max(40,Math.min(b_x,760))
             
@@ -201,6 +264,11 @@ function BossForgeCanvas() {
 
             
           }))
+
+             if(bossHP===0 && gameStateRef.current ==="playing") {
+                gameStateRef.current = "won"
+                setGameState("won")
+            }
         }
 
         // rendering entities 
@@ -219,7 +287,14 @@ function BossForgeCanvas() {
             ctx.beginPath()
             ctx.arc(player.x,player.y,15,0,Math.PI*2) 
             ctx.fill()
-
+            // Draw player Health 
+             ctx.fillStyle = "#252a35"
+            ctx.fillRect(100,30,150,25)
+             ctx.strokeStyle = "#6f7f96"
+            ctx.lineWidth = 2; 
+            ctx.strokeRect(100,30,150,25)
+            ctx.fillStyle = "#44ec1a" 
+            ctx.fillRect(100,30,playerHP*1.5,25)
             // Draw aiming direction 
 
             ctx.strokeStyle = "#ffffff"
@@ -254,8 +329,24 @@ function BossForgeCanvas() {
             ctx.fillStyle = "#ef4444" 
             ctx.fillRect(600,30,bossHP*1.5,25)
 
+            if (attackPhase ==="telegraph") {
+                ctx.beginPath() 
+                ctx.arc(attackX,attackY,50,0,Math.PI*2)
+                ctx.fillStyle = "rgba(239,69,69,0.3)"
+                ctx.fill() 
+                ctx.strokeStyle = "#ef4444" 
+                ctx.lineWidth = 2 
+                ctx.stroke()
+            }
+
         }
         const gameloop = (currTime)=>{
+
+            if(isPaused.current) {
+                prevTime = null 
+                animationId = requestAnimationFrame(gameloop)
+                return
+            }
             const dt = prevTime === null ? 0 :Math.min((currTime - prevTime)/ 1000 , 0.05) ;
 
             prevTime = currTime; 
