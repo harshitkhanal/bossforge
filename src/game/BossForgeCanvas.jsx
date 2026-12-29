@@ -9,6 +9,12 @@ function BossForgeCanvas() {
         d:false,
     })
 
+    const mouse = useRef({
+        x:0,
+        y:0
+    })
+    const shootRequested = useRef(false)
+
     // Self Notes : 
     /*
     dt = t(curr) - t(prev) 
@@ -30,6 +36,11 @@ function BossForgeCanvas() {
             keys.current[key] = false;
         }
     }
+    const handleMouseDown= (e) =>{
+        if (e.button ===0) {
+            shootRequested.current = true
+        }
+    }
 
     const handleBlur = () =>{
         keys.current = {
@@ -40,6 +51,11 @@ function BossForgeCanvas() {
         }
     }
 
+    const handleMouseMove = (e) =>{
+        const rect = canvasRef.current.getBoundingClientRect()
+        mouse.current.x = e.clientX - rect.left
+        mouse.current.y = e.clientY - rect.top
+    }
     useEffect(()=>{
         window.addEventListener("keydown",handleKeyDown)
         window.addEventListener("keyup",handleKeyUp)
@@ -61,9 +77,11 @@ function BossForgeCanvas() {
         let direction= 1
         let prevTime =null
         const playerspeed = 300
-        const bossSpeed = 120
+        const bossSpeed = 160
         let player = {x:200,y:240}
-
+        let aim = {x:0,y:0}
+        let projectiles = []
+        const projectileSpeed = 600
 
         // for updating character states
         const update = (dt) =>{
@@ -118,6 +136,40 @@ function BossForgeCanvas() {
               // Player boundary
             player.x = Math.max(25, Math.min(player.x, 775));
             player.y = Math.max(25, Math.min(player.y, 455));
+
+            // Aiming 
+
+            const Dx = mouse.current.x - player.x 
+            const Dy = mouse.current.y - player.y 
+
+            const AimMagnitude = Math.sqrt(Dx*Dx + Dy*Dy)
+
+            aim.x = AimMagnitude > 0 ? Dx/AimMagnitude : 0 
+            aim.y = AimMagnitude > 0 ? Dy/AimMagnitude :0 
+
+            if (shootRequested.current) {
+                projectiles.push({
+                    x:player.x , 
+                    y:player.y , 
+                    vx:aim.x *projectileSpeed, 
+                    vy:aim.y*projectileSpeed
+                })
+            shootRequested.current = false
+            }
+
+            for (const projectile of projectiles){ 
+                projectile.x += projectile.vx*dt  
+                projectile.y += projectile.vy*dt
+            }
+          projectiles = projectiles.filter(((projectile)=>{
+            const distance = Math.sqrt((b_x-projectile.x)**2 + (240-projectile.y)**2)
+
+            return (
+                projectile.x >=0 && projectile.x <=800 &&
+                projectile.y >=0 && projectile.y <=480 && 
+                distance > 35 
+            );
+          }))
         }
 
         // rendering entities 
@@ -137,11 +189,31 @@ function BossForgeCanvas() {
             ctx.arc(player.x,player.y,15,0,Math.PI*2) 
             ctx.fill()
 
+            // Draw aiming direction 
+
+            ctx.strokeStyle = "#ffffff"
+            ctx.lineWidth = 3
+
+            ctx.beginPath()
+            ctx.moveTo(player.x,player.y) 
+            ctx.lineTo(player.x + aim.x *55 , player.y + aim.y*55) 
+
+            ctx.stroke()
+
+            // Draw Projectiles
+
+            for(const projectile of projectiles ) {
+                ctx.fillStyle = "#facc15"
+                ctx.beginPath() 
+                ctx.arc(projectile.x,projectile.y,5,0,Math.PI*2) 
+                ctx.fill()
+            }
             // Draw Boss 
             ctx.fillStyle = "#ef4444";
             ctx.beginPath() 
             ctx.arc(b_x,240,30,0,Math.PI*2) 
             ctx.fill()
+
         }
         const gameloop = (currTime)=>{
             const dt = prevTime === null ? 0 :Math.min((currTime - prevTime)/ 1000 , 0.05) ;
@@ -158,12 +230,15 @@ function BossForgeCanvas() {
         return () =>{
             cancelAnimationFrame(animationId)
         }
-        
+        s
     },[])
 
 
     return ( 
-        <canvas ref={canvasRef} width={800} height={480}></canvas>
+        <canvas ref={canvasRef} width={800} height={480} 
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}></canvas>
+    
     )
 }
 
