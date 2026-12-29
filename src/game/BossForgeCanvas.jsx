@@ -1,6 +1,9 @@
-import { useRef,useEffect } from "react";
+import { useRef,useEffect, useState } from "react";
+import GameOverlay from "./GameOverlay";
 
 function BossForgeCanvas() { 
+    const [gameState,setGameState] = useState("playing")
+    const [restartKey , setRestartKey] = useState(0)
     const canvasRef = useRef(null)
     const keys = useRef({
         w:false,
@@ -9,6 +12,7 @@ function BossForgeCanvas() {
         d:false,
     })
 
+    const gameStateRef = useRef("playing")
     const mouse = useRef({
         x:0,
         y:0
@@ -56,6 +60,13 @@ function BossForgeCanvas() {
         mouse.current.x = e.clientX - rect.left
         mouse.current.y = e.clientY - rect.top
     }
+
+    const handleRestart = () =>{
+        gameStateRef.current = "playing" 
+        setGameState("playing") 
+        setRestartKey(prev => prev +1)
+    }
+
     useEffect(()=>{
         window.addEventListener("keydown",handleKeyDown)
         window.addEventListener("keyup",handleKeyUp)
@@ -82,11 +93,19 @@ function BossForgeCanvas() {
         let aim = {x:0,y:0}
         let projectiles = []
         const projectileSpeed = 600
+        let bossHP = 100 
+
 
         // for updating character states
         const update = (dt) =>{
-            b_x += dt*bossSpeed*direction
-              // Nice term to remember : Clamping : Math.max(40,Math.min(b_x,760))
+            if (gameStateRef.current !== "playing") return;
+            if(bossHP===0 && gameState ==="playing") {
+                gameStateRef.current = "won"
+                setGameState("won")
+            }
+            // Stop the boss if helth drops below 0 
+            if (bossHP >0) { 
+                b_x += dt*bossSpeed*direction
             // Checking enemy boundary 
             if (b_x >=760) {
                 b_x=760
@@ -95,6 +114,9 @@ function BossForgeCanvas() {
                 b_x = 40 
                 direction = 1
                 }
+            }
+
+              // Nice term to remember : Clamping : Math.max(40,Math.min(b_x,760))
             
             // Defining position vectors
             let dx = 0 
@@ -160,6 +182,13 @@ function BossForgeCanvas() {
             for (const projectile of projectiles){ 
                 projectile.x += projectile.vx*dt  
                 projectile.y += projectile.vy*dt
+
+                const distance = Math.sqrt((b_x-projectile.x)**2 + (240-projectile.y)**2)
+                if (distance <=35 && bossHP>0) {
+                    bossHP = Math.max(0, bossHP - 10);
+                    console.log(bossHP)
+                }
+
             }
           projectiles = projectiles.filter(((projectile)=>{
             const distance = Math.sqrt((b_x-projectile.x)**2 + (240-projectile.y)**2)
@@ -169,6 +198,8 @@ function BossForgeCanvas() {
                 projectile.y >=0 && projectile.y <=480 && 
                 distance > 35 
             );
+
+            
           }))
         }
 
@@ -214,6 +245,15 @@ function BossForgeCanvas() {
             ctx.arc(b_x,240,30,0,Math.PI*2) 
             ctx.fill()
 
+            // Draw Boss Health bar 
+            ctx.fillStyle = "#252a35"
+            ctx.fillRect(600,30,150,25)
+             ctx.strokeStyle = "#6f7f96"
+            ctx.lineWidth = 2; 
+            ctx.strokeRect(600,30,150,25)
+            ctx.fillStyle = "#ef4444" 
+            ctx.fillRect(600,30,bossHP*1.5,25)
+
         }
         const gameloop = (currTime)=>{
             const dt = prevTime === null ? 0 :Math.min((currTime - prevTime)/ 1000 , 0.05) ;
@@ -230,15 +270,17 @@ function BossForgeCanvas() {
         return () =>{
             cancelAnimationFrame(animationId)
         }
-        s
-    },[])
+    },[restartKey])
 
 
     return ( 
-        <canvas ref={canvasRef} width={800} height={480} 
+        <div className="relative inline-block">
+                 <canvas ref={canvasRef} width={800} height={480} 
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}></canvas>
-    
+    <GameOverlay gameState={gameState} 
+    onRestart={handleRestart} />
+        </div>
     )
 }
 
