@@ -1,3 +1,8 @@
+// FINAL NOTE FROM THE DEVELOPER : Making this game was a full rollercoater of emotions . I never thought i would use the physics and vector maths which i've learned till now here .
+// Overall it was fun 13 hrs (kinda tiring too :) ) . I know there are much more things that can be improved and added . But for now , i feel this is a good prototype .
+// I'll come back to thi project later to clean code and improve some stuffs (its my first react project after so many months of using python :| )
+// Then Bye and Good Night !! Happy Coding <3 :) 
+
 import { useRef,useEffect, useState } from "react";
 import GameOverlay from "./GameOverlay";
 import BloodAltar from "./BloodAltar";
