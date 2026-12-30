@@ -93,6 +93,7 @@ function BossForgeCanvas() {
         overdrive: 0,
         piercing: false
     };
+    setFinalTime(null)
         setRestartKey(prev => prev +1)
     }
 
@@ -322,10 +323,36 @@ function BossForgeCanvas() {
         let screenShake = 0;
         const screenShakeDuration = 0.2;
         const screenShakeIntensity = 7;
+
+
+        let bossDeathTimer = null;
+        const bossDeathDuration = 2.2;
+        let bossDeathParticles = [];
+
+
+
         // for updating character states
         const update = (dt) =>{
             if (gameStateRef.current !== "playing") return;
 
+            // BOSS DEATH ANIMATION : ) 
+
+            if (bossDeathTimer !==null) {
+                bossDeathTimer = Math.max(0,bossDeathTimer-dt) 
+
+                for (const particle of bossDeathParticles) {
+                    particle.x += particle.vx *dt 
+                    particle.y += particle.vy * dt 
+                    particle.life = Math.max(0,particle.life - dt ) 
+                }
+
+                if(bossDeathTimer <=0) {
+                    gameStateRef.current = "won" 
+                    setFinalTime(elapsedTime) 
+                    setGameState("won")
+                }
+                return
+            }
             elapsedTime += dt
 
             // flash when hit
@@ -828,10 +855,27 @@ function BossForgeCanvas() {
             if (playerHP <= 0) {
                 gameStateRef.current = "lost";
                 setGameState("lost");
-            } else if (boss.hp <= 0) {
-                gameStateRef.current = "won";
-                setFinalTime(elapsedTime)
-                setGameState("won");
+            } else if (boss.hp <= 0 && bossDeathTimer ===null) {
+                bossDeathTimer = bossDeathDuration
+
+                boss.attackPhase = "idle" 
+                boss.attackTimer = 0 
+
+                bossDeathParticles = Array.from({length:30} , ()=>{
+                    const angle = Math.random()*Math.PI*2 
+                    const speed = 60 + Math.random() *200 
+
+                    return {
+                        x:boss.x , 
+                        y:boss.y , 
+                        vx:Math.cos(angle)*speed,
+                        vy:Math.sin(angle) *speed,
+                        radius:2 + Math.random()*5 ,
+                        life :0.5 + Math.random()*0.7 ,
+                        maxLife:1.2, 
+                        color:Math.random()>0.25? "#ef4444" : "#fff1f2"
+                    }
+                })
             }
 }
         }
@@ -1102,7 +1146,7 @@ function BossForgeCanvas() {
                 }
             }
             // Draw Boss 
-            if(boss.hp>0){
+            if(boss.hp>0|| bossDeathTimer !==null){
                 const isAttacking= boss.attackPhase !=="idle" 
 
                 const bossDistance = Math.hypot(player.x - boss.x , player.y-boss.y ) 
@@ -1128,7 +1172,7 @@ function BossForgeCanvas() {
                     frameCount = totalBossIdleFrames
                 }
 
-                if (boss.hp>0 && currentSprite.complete && currentSprite.naturalWidth>0){
+                if ((boss.hp>0 || bossDeathTimer !==null) && currentSprite.complete && currentSprite.naturalWidth>0){
                     const frameWidth = currentSprite.naturalWidth / frameCount
                     ctx.save() 
                     ctx.translate(boss.x,boss.y) 
@@ -1136,6 +1180,10 @@ function BossForgeCanvas() {
                     const isWalking = currentSprite === bossWalkSprite
                     const drawWidth = isWalking?180 : 190
                     const drawHeight = isWalking?240 : 220
+                    ctx.globalAlpha = bossDeathTimer === null
+                                        ? 1
+                                        : bossDeathTimer / bossDeathDuration;
+
                     ctx.drawImage(
                         currentSprite,
                         currentFrame*frameWidth,350,frameWidth,400,
@@ -1145,7 +1193,32 @@ function BossForgeCanvas() {
                 }
             }
             
-            if (boss.hitFlash > 0) {
+            // Boss death particles
+            if (bossDeathTimer !== null) {
+                ctx.save();
+
+                for (const particle of bossDeathParticles) {
+                    if (particle.life <= 0) continue;
+
+                    ctx.globalAlpha = Math.min(1,particle.life/0.6);
+                    ctx.fillStyle = particle.color;
+
+                    ctx.beginPath();
+                    ctx.arc(
+                        particle.x,
+                        particle.y,
+                        particle.radius,
+                        0,
+                        Math.PI * 2
+                    );
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            // Hit flash
+            if (boss.hitFlash > 0 && bossDeathTimer ===null) {
                     ctx.save();
 
                     ctx.globalAlpha = boss.hitFlash / 0.12;
