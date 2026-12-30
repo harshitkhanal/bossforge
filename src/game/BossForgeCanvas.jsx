@@ -19,7 +19,7 @@ function BossForgeCanvas() {
         overdrive:0 , 
         piercing:false
     })
-
+    const [finalTime, setFinalTime] = useState(null);
     const isPaused = useRef(false)
     const ARENA_WIDTH = 1024;
     const ARENA_HEIGHT = 640;
@@ -77,8 +77,8 @@ function BossForgeCanvas() {
 
     const handleMouseMove = (e) =>{
         const rect = canvasRef.current.getBoundingClientRect()
-        mouse.current.x = e.clientX - rect.left
-        mouse.current.y = e.clientY - rect.top
+        mouse.current.x = (e.clientX - rect.left)*(ARENA_WIDTH/rect.width)
+        mouse.current.y = (e.clientY - rect.top)*(ARENA_HEIGHT/rect.height)
     }
 
     const handleRestart = () =>{
@@ -95,6 +95,9 @@ function BossForgeCanvas() {
     };
         setRestartKey(prev => prev +1)
     }
+
+
+    // for skill upgrades 
     const handleUpgrade = (upgradeId) =>{
         if (essenceCountRef.current<3) return 
         if(upgradeId ==="bloodlust") {
@@ -111,7 +114,6 @@ function BossForgeCanvas() {
         setEssenceCount(remaining) 
         altarOpenRef.current = false
         setShowAltar(false)
-        console.log("Acquired upgrades:", upgradesRef.current);
     }
 
     // handle key and mouse inputs
@@ -176,7 +178,7 @@ function BossForgeCanvas() {
             hp: 300,
             maxHP: 300,
             phase: 1,
-            direction: 1,
+            hitFlash : 0,
             speed: 160,
             attackTimer: 0,
             attackPhase: "idle",
@@ -185,7 +187,8 @@ function BossForgeCanvas() {
             attackRadius: 50,
             attackCooldown: 2,
             telegraphDuration:1,
-            attackDamage:25
+            attackDamage:25,
+            facingDirection:1
         };
 
         let damageTimer = 0 
@@ -197,6 +200,10 @@ function BossForgeCanvas() {
         let projectiles = []
         const projectileSpeed = 600
         const projectileRadius = 5
+
+
+        const projectileSprite = new Image();   
+        projectileSprite.src = "/sprites/player/projectile.png";
 
         let isDashing = false
         let dashTimer = 0 
@@ -259,6 +266,8 @@ function BossForgeCanvas() {
         const enemySpeed = 100 
         const enemyRadius =14 
 
+        let elapsedTime = 0
+
         let enemySpawnTimer = 0 
         const enemySpawnInterval = 3 
         const deathFrameDuration = 0.12;
@@ -296,10 +305,37 @@ function BossForgeCanvas() {
         const totalBossAttackFrames = 5;
 
         const bossRadius = 45;
+
+        const bossWalkSprite = new Image();
+        bossWalkSprite.src = "/sprites/boss/walk.png";
+
+        let bossWalkFrame = 0;
+        let bossWalkFrameTimer = 0;
+
+        const bossWalkFrameDuration = 0.16;
+        const totalBossWalkFrames = 6;
+
+        const backgroundSprite = new Image();
+        backgroundSprite.src = "/sprites/background.jpeg";
+
+
+        let screenShake = 0;
+        const screenShakeDuration = 0.2;
+        const screenShakeIntensity = 7;
         // for updating character states
         const update = (dt) =>{
             if (gameStateRef.current !== "playing") return;
-            
+
+            elapsedTime += dt
+
+            // flash when hit
+               if (boss.hitFlash > 0) {
+                    boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+                }
+            // screen shake while detonate           
+            if (screenShake > 0) {
+                    screenShake = Math.max(0, screenShake - dt);
+                }
 
             fireTimer +=dt
             // Stop the boss if helth drops below 0 
@@ -307,7 +343,11 @@ function BossForgeCanvas() {
                const dx = player.x - boss.x 
                const dy = player.y - boss.y 
                const distance = Math.sqrt(dx*dx + dy*dy) 
-
+                if (dx<0) {
+                    boss.facingDirection = -1 
+                }else if(dx>0) {
+                    boss.facingDirection = 1
+                }
                const preferredDistance = 200 ; 
             
                 if(distance > preferredDistance) {
@@ -324,6 +364,7 @@ function BossForgeCanvas() {
                 damageTimer -=dt
             }
             // Spawn Enemy
+            if (boss.hp>0) {
             enemySpawnTimer += dt 
 
             if (enemySpawnTimer >= enemySpawnInterval) {
@@ -365,7 +406,7 @@ function BossForgeCanvas() {
                 enemySpawnTimer = 0 
             }
 
-
+        }
             // Enemy Movement 
 
             for (const enemy of enemies) {
@@ -395,10 +436,7 @@ function BossForgeCanvas() {
                     enemy.y += directionY*enemySpeed*dt
                 }
             }
-            if (playerHP === 0 && gameStateRef.current === "playing") {
-                    gameStateRef.current = "lost";
-                    setGameState("lost");
-                }
+           
             
 
             idleFrameTimer +=dt 
@@ -493,8 +531,8 @@ function BossForgeCanvas() {
             dashFrameTimer = 0 
         }
                 // Player boundary
-            player.x = Math.max(25, Math.min(player.x, ARENA_WIDTH-50));
-            player.y = Math.max(25, Math.min(player.y, ARENA_HEIGHT-74));
+            player.x = Math.max(50, Math.min(player.x, ARENA_WIDTH-50));
+            player.y = Math.max(74, Math.min(player.y, ARENA_HEIGHT-74));
                 dashCooldown += dt
 
 
@@ -517,6 +555,21 @@ function BossForgeCanvas() {
                 }else{
                     bossAttackFrame = 0;
                     bossAttackFrameTimer = 0
+                }
+
+                const bossIsMoving = boss.hp > 0 &&
+                    Math.hypot(player.x - boss.x, player.y - boss.y) > 200;
+
+                if (bossIsMoving) {
+                    bossWalkFrameTimer += dt;
+
+                    while (bossWalkFrameTimer >= bossWalkFrameDuration) {
+                        bossWalkFrame =(bossWalkFrame +1) % totalBossWalkFrames
+                        bossWalkFrameTimer -= bossWalkFrameDuration;
+                    }
+                } else {
+                    bossWalkFrame = 0;
+                    bossWalkFrameTimer = 0;
                 }
 
             // Enemy collision detection 
@@ -567,6 +620,17 @@ function BossForgeCanvas() {
             // keep only the alive ones :)
          enemies = enemies.filter(enemy => enemy.state !== "dead");
 
+         const bossDx = player.x - boss.x 
+         const bossDy = player.y - boss.y 
+
+         const bossDIstanceSquared = bossDx*bossDx + bossDy*bossDy 
+
+         const bossCollisionDistance = bossRadius + playerRadius 
+
+         if(boss.hp>0 && bossDIstanceSquared <=bossCollisionDistance**2 && damageTimer<=0 && !isDashing) {
+            playerHP = Math.max(0,playerHP-contactDamage) 
+            damageTimer = damageCooldown
+         }
         // essence update 
         for (const essence of essences) {
             essence.floatTimer += dt;
@@ -657,10 +721,12 @@ function BossForgeCanvas() {
 
                 if (bossDistanceSquared <= (bossRadius + projectileRadius) ** 2 && boss.hp > 0) {
                     boss.hp = Math.max(0, boss.hp - 10);
+                    boss.hitFlash = 0.12;
                     projectile.hit = true
                     continue
                 }
 
+             
                 // Check enemy collision
                 for (const enemy of enemies) {
                     const dx = enemy.x - projectile.x;
@@ -745,6 +811,7 @@ function BossForgeCanvas() {
                 }
             }
             else if (boss.attackPhase === "detonate") {
+                screenShake = screenShakeDuration;
                 const distance = Math.sqrt(
                     (boss.attackX - player.x) ** 2 +
                     (boss.attackY - player.y) ** 2
@@ -757,20 +824,49 @@ function BossForgeCanvas() {
                 boss.attackPhase = "idle";
                 boss.attackTimer = 0;
             }
-             if(boss.hp===0 && gameStateRef.current ==="playing") {
-                gameStateRef.current = "won"
-                setGameState("won")
+           if (gameStateRef.current === "playing") {
+            if (playerHP <= 0) {
+                gameStateRef.current = "lost";
+                setGameState("lost");
+            } else if (boss.hp <= 0) {
+                gameStateRef.current = "won";
+                setFinalTime(elapsedTime)
+                setGameState("won");
             }
+}
         }
 
    
 
         // rendering entities 
         const render = (ctx) => {
+
+            let shakeX = 0;
+            let shakeY = 0;
+
+            if (screenShake > 0) {
+                const intensity = (screenShake / screenShakeDuration) * screenShakeIntensity;
+
+                shakeX = (Math.random() * 2 - 1) * intensity;
+                shakeY = (Math.random() * 2 - 1) * intensity;
+            }
+
+            ctx.save();
+            ctx.translate(shakeX, shakeY);
+
             // Arena Background
             ctx.fillStyle = "#0c0e14" 
             ctx.fillRect(0,0,ARENA_WIDTH,ARENA_HEIGHT)
 
+            if (backgroundSprite.complete && backgroundSprite.naturalWidth > 0) {
+                ctx.drawImage(
+                    backgroundSprite,
+                    0, 0,
+                    canvas.width,
+                    canvas.height
+                );
+            }
+    
             // Arena border 
             ctx.strokeStyle = "#6f7f96"
             ctx.lineWidth = 3; 
@@ -958,16 +1054,23 @@ function BossForgeCanvas() {
         );
 
         ctx.restore();
-            // Draw aiming direction 
 
-            // ctx.strokeStyle = "#ffffff"
-            // ctx.lineWidth = 3
+        // Timer
+        const minutes = Math.floor(elapsedTime / 60);
+        const seconds = Math.floor(elapsedTime % 60);
 
-            // ctx.beginPath()
-            // ctx.moveTo(player.x,player.y) 
-            // ctx.lineTo(player.x + aim.x *55 , player.y + aim.y*55) 
+        ctx.save();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 18px Arial";
+        ctx.textAlign = "right";
 
-            // ctx.stroke()
+        ctx.fillText(
+            `Time: ${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`,
+            canvas.width/2 +58,
+            40
+        );
+
+        ctx.restore();
 
 
             // Draw essences 
@@ -980,37 +1083,79 @@ function BossForgeCanvas() {
                     )
                 }
 
-            // Draw Projectiles
+           // Draw Projectiles
+            if (projectileSprite.complete && projectileSprite.naturalWidth > 0) {
+                for (const projectile of projectiles) {
+                    const angle = Math.atan2(projectile.vy, projectile.vx);
 
-            for(const projectile of projectiles ) {
-                ctx.fillStyle = "#facc15"
-                ctx.beginPath() 
-                ctx.arc(projectile.x,projectile.y,projectileRadius,0,Math.PI*2) 
-                ctx.fill()
+                    ctx.save();
+                    ctx.translate(projectile.x, projectile.y);
+                    ctx.rotate(angle);
+
+                    ctx.drawImage(
+                        projectileSprite,
+                        -20, -16,
+                        40, 32
+                    );
+
+                    ctx.restore();
+                }
             }
             // Draw Boss 
             if(boss.hp>0){
                 const isAttacking= boss.attackPhase !=="idle" 
 
-                const currentSprite = isAttacking ? bossAttackSprite : bossIdleSprite
+                const bossDistance = Math.hypot(player.x - boss.x , player.y-boss.y ) 
 
-                const currentFrame = isAttacking?bossAttackFrame : bossIdleFrame
+                const isBossMoving = boss.hp > 0 && bossDistance >200 
 
-                if(currentSprite.complete && currentSprite.naturalWidth > 0 ){
-                    const frameWidth = currentSprite.naturalWidth / (
-                    isAttacking ? totalBossAttackFrames : totalBossIdleFrames
-                        );
+                let currentSprite ;
+                let currentFrame ; 
+                let frameCount
 
-                const sourceX = currentFrame * frameWidth;
+
+                if(isAttacking) {
+                    currentSprite = bossAttackSprite
+                    currentFrame = bossAttackFrame 
+                    frameCount = totalBossAttackFrames
+                }else if(isBossMoving) {
+                    currentSprite = bossWalkSprite
+                    currentFrame = bossWalkFrame
+                    frameCount = totalBossWalkFrames
+                }else{
+                    currentSprite = bossIdleSprite
+                    currentFrame = bossIdleFrame
+                    frameCount = totalBossIdleFrames
+                }
+
+                if (boss.hp>0 && currentSprite.complete && currentSprite.naturalWidth>0){
+                    const frameWidth = currentSprite.naturalWidth / frameCount
+                    ctx.save() 
+                    ctx.translate(boss.x,boss.y) 
+                    ctx.scale(boss.facingDirection,1) 
+                    const isWalking = currentSprite === bossWalkSprite
+                    const drawWidth = isWalking?180 : 190
+                    const drawHeight = isWalking?240 : 220
                     ctx.drawImage(
                         currentSprite,
-                        sourceX,350,frameWidth, 400 ,
-                        boss.x - 95 , boss.y-110, 
-                        190,220
+                        currentFrame*frameWidth,350,frameWidth,400,
+                        -drawWidth/2,-drawHeight/2,drawWidth,drawHeight
                     )
-                } 
-}
+                    ctx.restore()
+                }
+            }
+            
+            if (boss.hitFlash > 0) {
+                    ctx.save();
 
+                    ctx.globalAlpha = boss.hitFlash / 0.12;
+                    ctx.fillStyle = "#ffffff";
+                    ctx.beginPath();
+                    ctx.arc(boss.x, boss.y, 45, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
+                }
 
             // Boss Health Bar
             const bossPercent = Math.max(0, boss.hp / boss.maxHP);
@@ -1047,7 +1192,10 @@ function BossForgeCanvas() {
                 ctx.strokeStyle = "#ef4444" 
                 ctx.lineWidth = 2 
                 ctx.stroke()
+
             }
+
+            ctx.restore();
 
         }
         const gameloop = (currTime)=>{
@@ -1077,8 +1225,10 @@ function BossForgeCanvas() {
         <div className="relative inline-block">
                  <canvas ref={canvasRef} width={ARENA_WIDTH} height={ARENA_HEIGHT} 
         onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}></canvas>
-    <GameOverlay gameState={gameState} 
+        onMouseMove={handleMouseMove}
+        className="w-full h-auto max-w-[1440px] aspect-8/5 border border-red-950 shadow-[0_0_40px_rgba(127,29,29,0.2)]"
+        ></canvas>
+    <GameOverlay gameState={gameState}  finalTime={finalTime}
     onRestart={handleRestart} />
     {showAltar && ( 
         <BloodAltar essenceCount={essenceCount} onChoose={handleUpgrade}/>

@@ -3,7 +3,7 @@ function BloodAltar({ essenceCount, onChoose }) {
         {
             id: "bloodlust",
             name: "Bloodlust",
-            description: "Restores 5 HP whenever you kill an enemy."
+            description: "Restores 5 HP whenever you kill an enemy.",
         },
         {
             id: "overdrive",

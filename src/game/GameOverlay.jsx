@@ -1,16 +1,24 @@
-function GameOverlay({gameState,onRestart}) {
+function GameOverlay({gameState,finalTime,onRestart}) {
     if (gameState ==="playing") return null; 
 
     return ( 
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/75 text-white"> 
-        {gameState ==="won" ? ( 
+      {gameState === "won" ? (
             <>
-            <h1 className="text-4xl font-extrabold tracking-widest text-red-400">
-                YOU WONNN!!!
-            </h1>
-            <p className="mt-4 text-lg text-gray-300">
-                Boss Defeated
-            </p>
+                <h1 className="text-4xl font-extrabold tracking-widest text-red-400">
+                    YOU WONNN!!!
+                </h1>
+
+                <p className="mt-4 text-lg text-gray-300">
+                    Boss Defeated
+                </p>
+
+                {finalTime !== null && (
+                    <p className="mt-2 text-lg font-semibold text-red-300">
+                        Completion Time: {String(Math.floor(finalTime / 60)).padStart(2, "0")}:
+                        {String(Math.floor(finalTime % 60)).padStart(2, "0")}
+                    </p>
+                )}
             </>
         ) : (
             <>
