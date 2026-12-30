@@ -1,16 +1,79 @@
-# React + Vite
+# BossForge: Bloodbound
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+BossForge: Bloodbound is a 2D top-down boss survival game built using React, JavaScript, and HTML5 Canvas.
 
-Currently, two official plugins are available:
+The objective is to defeat the Blood Sovereign while surviving its attacks and the enemies that spawn throughout the fight.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Gameplay
 
-## React Compiler
+- Move around the arena and dodge incoming attacks.
+- Aim and shoot projectiles at the boss and other enemies.
+- Use dash to avoid damage.
+- Defeat smaller enemies to collect Blood Essence.
+- Spend Blood Essence at the altar to unlock upgrades.
+- Defeat the boss to win.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Controls
 
-## Expanding the Oxlint configuration
+| Key / Input | Action |
+|---|---|
+| W, A, S, D | Move |
+| Space | Dash |
+| Mouse | Aim |
+| Left Mouse Button | Shoot |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Upgrades
+
+Blood Essence can be spent on three upgrades:
+
+- **Bloodlust:** Restore health when defeating enemies.
+- **Overdrive:** Increase firing rate.
+- **Piercing Soul:** Allow projectiles to pass through multiple enemies.
+
+## Built With
+
+- React
+- JavaScript
+- HTML5 Canvas
+- Tailwind CSS
+- Vite
+
+## Running Locally
+
+Make sure Node.js and npm are installed.
+
+1. Clone the repository:
+
+   ```bash
+   git clone YOUR_REPOSITORY_URL
+   ```
+
+2. Navigate to the project directory:
+
+   ```bash
+   cd BossForge
+   ```
+
+3. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+4. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+5. Open the local URL provided by Vite in your browser.
+
+## Build
+
+To create a production build:
+
+```bash
+npm run build
+```
+
+The generated files will be available in the `dist` directory.
