@@ -45,7 +45,7 @@ Make sure Node.js and npm are installed.
 1. Clone the repository:
 
    ```bash
-   git clone YOUR_REPOSITORY_URL
+   git clone https://github.com/harshitkhanal/bossforge.git
    ```
 
 2. Navigate to the project directory:
