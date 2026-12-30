@@ -1,5 +1,5 @@
 # BossForge: Bloodbound
-
+**Play live:** [https://bossforge.netlify.app](https://bossforge.netlify.app)
 BossForge: Bloodbound is a 2D top-down boss survival game built using React, JavaScript, and HTML5 Canvas.
 
 The objective is to defeat the Blood Sovereign while surviving its attacks and the enemies that spawn throughout the fight.
