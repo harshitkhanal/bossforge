@@ -1,9 +1,11 @@
 import { useRef,useEffect, useState } from "react";
 import GameOverlay from "./GameOverlay";
-
+import BloodAltar from "./BloodAltar";
 function BossForgeCanvas() { 
     const [gameState,setGameState] = useState("playing")
     const [restartKey , setRestartKey] = useState(0)
+    const [showAltar,setShowAltar] = useState(false) 
+    const [essenceCount,setEssenceCount] = useState(0)
     const canvasRef = useRef(null)
     const keys = useRef({
         w:false,
@@ -12,10 +14,18 @@ function BossForgeCanvas() {
         d:false,
         space:false
     })
+    const upgradesRef = useRef({
+        bloodlust:0 , 
+        overdrive:0 , 
+        piercing:false
+    })
+
     const isPaused = useRef(false)
     const ARENA_WIDTH = 1024;
     const ARENA_HEIGHT = 640;
     const gameStateRef = useRef("playing")
+    const essenceCountRef = useRef(essenceCount)
+    const altarOpenRef = useRef(false)
     const mouse = useRef({
         x:0,
         y:0
@@ -74,9 +84,37 @@ function BossForgeCanvas() {
     const handleRestart = () =>{
         gameStateRef.current = "playing" 
         setGameState("playing") 
+        essenceCountRef.current = 0
+        setEssenceCount(0)
+        altarOpenRef.current = false
+        setShowAltar(false)
+        upgradesRef.current = {
+        bloodlust: 0,
+        overdrive: 0,
+        piercing: false
+    };
         setRestartKey(prev => prev +1)
     }
+    const handleUpgrade = (upgradeId) =>{
+        if (essenceCountRef.current<3) return 
+        if(upgradeId ==="bloodlust") {
+            upgradesRef.current.bloodlust++;
+        }else if(upgradeId ==="overdrive") {
+            upgradesRef.current.overdrive++ 
+        }else if(upgradeId==="piercing") {
+            upgradesRef.current.piercing = true
+        }
 
+        const remaining = essenceCountRef.current - 3 
+
+        essenceCountRef.current = remaining 
+        setEssenceCount(remaining) 
+        altarOpenRef.current = false
+        setShowAltar(false)
+        console.log("Acquired upgrades:", upgradesRef.current);
+    }
+
+    // handle key and mouse inputs
     useEffect(()=>{
         window.addEventListener("keydown",handleKeyDown)
         window.addEventListener("keyup",handleKeyUp)
@@ -90,6 +128,7 @@ function BossForgeCanvas() {
     };
     },[])
 
+    // handle tab change
     useEffect(() => {
         const handleVisibilityChange = () => {
             isPaused.current = document.hidden;
@@ -111,6 +150,16 @@ function BossForgeCanvas() {
             document.removeEventListener("visibilitychange", handleVisibilityChange);
         };
     }, []);
+
+    // handle altar UI
+    useEffect(()=>{
+        essenceCountRef.current = essenceCount
+
+        if (essenceCount >=3 && !altarOpenRef.current && gameStateRef.current ==="playing") {
+            altarOpenRef.current= true 
+            setShowAltar(true)
+        }
+    },[essenceCount])
     useEffect(()=>{
         const canvas = canvasRef.current;
         const ctx = canvas.getContext("2d")
@@ -167,6 +216,8 @@ function BossForgeCanvas() {
         const walkFrameDuration = 0.12 
         const totalWalkFrames = 4
 
+        const firerate = 0.25 
+        let fireTimer = 0 
 
         const walkSprite = new Image() 
         walkSprite.src = "/sprites/player/walking.png" 
@@ -198,7 +249,6 @@ function BossForgeCanvas() {
 
         let enemies = []
         let essences = []
-        let essenceCounter = 0
         const enemySpeed = 100 
         const enemyRadius =14 
 
@@ -224,7 +274,7 @@ function BossForgeCanvas() {
             if (gameStateRef.current !== "playing") return;
             
 
-
+            fireTimer +=dt
             // Stop the boss if helth drops below 0 
             if (bossHP >0) { 
                 b_x += dt*bossSpeed*direction
@@ -287,6 +337,8 @@ function BossForgeCanvas() {
             // Enemy Movement 
 
             for (const enemy of enemies) {
+                if (enemy.state !== "alive") continue;
+
                 const dx = player.x - enemy.x 
                 const dy = player.y - enemy.y 
 
@@ -459,6 +511,7 @@ function BossForgeCanvas() {
                     break
                 }
             }
+            // keep only the alive ones :)
          enemies = enemies.filter(enemy => enemy.state !== "dead");
 
         // essence update 
@@ -482,9 +535,9 @@ function BossForgeCanvas() {
 
             const distanceSquared = dx**2 + dy**2 
             const pickupRadius = playerRadius + 12 
-            if (distanceSquared <= (pickupRadius)**2) {
+            if (!essence.collected &&distanceSquared <= (pickupRadius)**2) {
                 essence.collected = true
-                essenceCounter +=1
+                setEssenceCount((prev)=>prev+1)
             }
         }
         essences = essences.filter((essence) => !essence.collected)
@@ -499,15 +552,23 @@ function BossForgeCanvas() {
             aim.y = AimMagnitude > 0 ? Dy/AimMagnitude :0 
 
             if (shootRequested.current) {
+                const overdriveLevel = upgradesRef.current.overdrive
+                const currentFireRate = firerate/(1+0.2*overdriveLevel) 
+
+                if(fireTimer >=currentFireRate){
                 projectiles.push({
                     x:player.x , 
                     y:player.y , 
                     vx:aim.x *projectileSpeed, 
                     vy:aim.y*projectileSpeed,
-                    hit:false
+                    hit:false,
+                    hitEnemies : new Set()
                 })
+                
+                fireTimer = 0
                 isShooting = true 
                 shootTimer = 0
+            }
             shootRequested.current = false
             }
 
@@ -556,17 +617,23 @@ function BossForgeCanvas() {
 
                     if (
                         distanceSquared <= (enemyRadius + projectileRadius) ** 2 &&
-                        enemy.state ==="alive"
+                        enemy.state ==="alive" && !projectile.hitEnemies.has(enemy)
                     ) {
+                        projectile.hitEnemies.add(enemy)
                         enemy.hp = Math.max(0, enemy.hp - 10);
 
                         if(enemy.hp ===0) {
                             enemy.state = "dying" 
                             enemy.deathFrame = 0 
                             enemy.deathFrameTimer = 0 
+                            if(upgradesRef.current.bloodlust>0) {
+                                playerHP = Math.min(100,playerHP+ 5*upgradesRef.current.bloodlust)
+                            }
                         }
+                        if(!upgradesRef.current.piercing){
                         projectile.hit = true;
-                        break;
+                        break
+                        }
                     }
                 }
             }
@@ -794,10 +861,25 @@ function BossForgeCanvas() {
         ctx.fillStyle = "#f1f1f1";
         ctx.font = "bold 15px Arial";
         ctx.textAlign = "left";
-        ctx.fillText(`Blood Essence: ${essenceCounter}`, 134, 89);
+        ctx.fillText(`Blood Essence: ${essenceCountRef.current}`, 134, 89);
 
         ctx.restore();
+        
+        // Upgrade status
+        const upgrades = upgradesRef.current;
 
+        ctx.save();
+        ctx.fillStyle = "#d1d5db";
+        ctx.font = "bold 13px Arial";
+        ctx.textAlign = "left";
+
+        ctx.fillText(
+            `Bloodlust: ${upgrades.bloodlust} | Overdrive: ${upgrades.overdrive} | Piercing: ${upgrades.piercing ? "ON" : "OFF"}`,
+            100,
+            122
+        );
+
+        ctx.restore();
             // Draw aiming direction 
 
             // ctx.strokeStyle = "#ffffff"
@@ -875,7 +957,7 @@ function BossForgeCanvas() {
         }
         const gameloop = (currTime)=>{
 
-            if(isPaused.current) {
+            if(isPaused.current || altarOpenRef.current) {
                 prevTime = null 
                 animationId = requestAnimationFrame(gameloop)
                 return
@@ -903,6 +985,9 @@ function BossForgeCanvas() {
         onMouseMove={handleMouseMove}></canvas>
     <GameOverlay gameState={gameState} 
     onRestart={handleRestart} />
+    {showAltar && ( 
+        <BloodAltar essenceCount={essenceCount} onChoose={handleUpgrade}/>
+    )}
         </div>
     )
 }
