@@ -164,32 +164,39 @@ function BossForgeCanvas() {
         const canvas = canvasRef.current;
         const ctx = canvas.getContext("2d")
         
-        let b_x = 800 ; 
-        let bossY = 320
         let animationId;
-        let direction= 1
         let prevTime =null
         const playerspeed = 300
-        const bossSpeed = 160
         let player = {x:200,y:320}
         const playerRadius = 18
         let playerHP = 100
+        const boss = {
+            x: 800,
+            y: 320,
+            hp: 300,
+            maxHP: 300,
+            phase: 1,
+            direction: 1,
+            speed: 160,
+            attackTimer: 0,
+            attackPhase: "idle",
+            attackX: 0,
+            attackY: 0,
+            attackRadius: 50,
+            attackCooldown: 2,
+            telegraphDuration:1,
+            attackDamage:25
+        };
 
         let damageTimer = 0 
         const damageCooldown = 0.8 
         const contactDamage = 10
 
-        let attackTimer = 0 
-        let attackPhase = "idle"   // Phases : Idle(boss waiting to attack ) ->telegraph(warning zone is visible) --> detonate(attack is executing and can damage the player) 
-        let attackX = 0 
-        let attackY = 0 
-        const attackRadius = 50
 
         let aim = {x:0,y:0}
         let projectiles = []
         const projectileSpeed = 600
         const projectileRadius = 5
-        let bossHP = 100 
 
         let isDashing = false
         let dashTimer = 0 
@@ -269,6 +276,26 @@ function BossForgeCanvas() {
         const essenceSprite = new Image();
         essenceSprite.src = "/sprites/enemy/essence.png";
 
+
+        const bossIdleSprite = new Image();
+        bossIdleSprite.src = "/sprites/boss/idle.png";
+
+        let bossIdleFrame = 0;
+        let bossIdleFrameTimer = 0;
+
+        const bossFrameDuration = 0.15;
+        const totalBossIdleFrames = 4;
+
+        const bossAttackSprite = new Image();
+        bossAttackSprite.src = "/sprites/boss/attack.png";
+
+        let bossAttackFrame = 0;
+        let bossAttackFrameTimer = 0;
+
+        const bossAttackFrameDuration = 0.2;
+        const totalBossAttackFrames = 5;
+
+        const bossRadius = 45;
         // for updating character states
         const update = (dt) =>{
             if (gameStateRef.current !== "playing") return;
@@ -276,18 +303,23 @@ function BossForgeCanvas() {
 
             fireTimer +=dt
             // Stop the boss if helth drops below 0 
-            if (bossHP >0) { 
-                b_x += dt*bossSpeed*direction
-            // Checking enemy boundary 
-            if (b_x >= ARENA_WIDTH - 40) {
-                b_x = ARENA_WIDTH - 40;
-                direction = -1;
-            } else if (b_x <= 40) {
-                b_x = 40;
-                direction = 1;
-            }
-            }
+          if (boss.hp > 0) {
+               const dx = player.x - boss.x 
+               const dy = player.y - boss.y 
+               const distance = Math.sqrt(dx*dx + dy*dy) 
 
+               const preferredDistance = 200 ; 
+            
+                if(distance > preferredDistance) {
+                    const directionX = dx/distance ; 
+                    const directionY = dy/distance ; 
+
+                    boss.x += directionX * boss.speed * dt 
+                    boss.y += directionY * boss.speed *dt 
+               }
+            }
+            boss.x = Math.max(105, Math.min(boss.x, ARENA_WIDTH - 105));
+            boss.y = Math.max(120, Math.min(boss.y, ARENA_HEIGHT - 120));
             if (damageTimer >0) {
                 damageTimer -=dt
             }
@@ -461,10 +493,31 @@ function BossForgeCanvas() {
             dashFrameTimer = 0 
         }
                 // Player boundary
-            player.x = Math.max(25, Math.min(player.x, ARENA_WIDTH-25));
-            player.y = Math.max(25, Math.min(player.y, ARENA_HEIGHT-25));
+            player.x = Math.max(25, Math.min(player.x, ARENA_WIDTH-50));
+            player.y = Math.max(25, Math.min(player.y, ARENA_HEIGHT-74));
                 dashCooldown += dt
 
+
+            // Boss idle movement 
+                bossIdleFrameTimer += dt 
+                while(bossIdleFrameTimer >= bossFrameDuration) {
+                    bossIdleFrame = (bossIdleFrame + 1) % totalBossIdleFrames
+                    bossIdleFrameTimer -= bossFrameDuration
+                }
+
+                if ( boss.attackPhase !=="idle") {
+                    bossAttackFrameTimer += dt 
+
+                    while(bossAttackFrameTimer >=bossAttackFrameDuration) {
+                       bossAttackFrame = Math.min( bossAttackFrame + 1,
+                        totalBossAttackFrames - 1
+                        );
+                        bossAttackFrameTimer -=bossAttackFrameDuration
+                    }
+                }else{
+                    bossAttackFrame = 0;
+                    bossAttackFrameTimer = 0
+                }
 
             // Enemy collision detection 
 
@@ -599,13 +652,13 @@ function BossForgeCanvas() {
 
                 // Check boss collision first
                 const bossDistanceSquared =
-                    (b_x - projectile.x) ** 2 +
-                    (bossY - projectile.y) ** 2;
+                    (boss.x - projectile.x) ** 2 +
+                    (boss.y - projectile.y) ** 2;
 
-                if (bossDistanceSquared <= (30 + projectileRadius) ** 2 && bossHP > 0) {
-                    bossHP = Math.max(0, bossHP - 10);
-                    projectile.hit = true;
-                    continue;
+                if (bossDistanceSquared <= (bossRadius + projectileRadius) ** 2 && boss.hp > 0) {
+                    boss.hp = Math.max(0, boss.hp - 10);
+                    projectile.hit = true
+                    continue
                 }
 
                 // Check enemy collision
@@ -638,6 +691,32 @@ function BossForgeCanvas() {
                 }
             }
 
+
+            // Phase transition
+                if (boss.hp <= boss.maxHP * 0.3) {
+                    boss.phase = 3;
+                    boss.speed = 280;
+                    boss.attackCooldown = 0.8;
+                    boss.attackRadius = 75;
+                    boss.telegraphDuration = 0.65;
+                    boss.attackDamage = 35;
+
+                } else if (boss.hp <= boss.maxHP * 0.6) {
+                    boss.phase = 2;
+                    boss.speed = 220;
+                    boss.attackCooldown = 1.2;
+                    boss.attackRadius = 65;
+                    boss.telegraphDuration = 0.8;
+                    boss.attackDamage = 30;
+
+                } else {
+                    boss.phase = 1;
+                    boss.speed = 160;
+                    boss.attackCooldown = 2;
+                    boss.attackRadius = 50;
+                    boss.telegraphDuration = 1;
+                    boss.attackDamage = 25;
+}
             // Remove used projectiles and dead enemies
             projectiles = projectiles.filter(projectile =>
                 !projectile.hit &&
@@ -647,39 +726,38 @@ function BossForgeCanvas() {
                 projectile.y <= ARENA_HEIGHT
             );
 
+            if (boss.attackPhase === "idle") {
+                boss.attackTimer += dt;
 
-            if(attackPhase=="idle") {
-                attackTimer +=dt 
-                if(attackTimer >= 2) {
-                    attackPhase = "telegraph" 
-                    attackX = player.x 
-                    attackY = player.y
-                    attackTimer= 0
+                if (boss.attackTimer >= boss.attackCooldown) {
+                    boss.attackPhase = "telegraph";
+                    boss.attackX = player.x;
+                    boss.attackY = player.y;
+                    boss.attackTimer = 0;
                 }
             }
-            else if (attackPhase ==="telegraph") {
-                attackTimer+=dt
-                    
-                
-                if (attackTimer >=1) {
-                    attackPhase = "detonate" 
-                    attackTimer = 0 
+            else if (boss.attackPhase === "telegraph") {
+                boss.attackTimer += dt;
+
+                if (boss.attackTimer >= boss.telegraphDuration) {
+                    boss.attackPhase = "detonate";
+                    boss.attackTimer = 0;
                 }
             }
+            else if (boss.attackPhase === "detonate") {
+                const distance = Math.sqrt(
+                    (boss.attackX - player.x) ** 2 +
+                    (boss.attackY - player.y) ** 2
+                );
 
-           else if (attackPhase==="detonate") {
-                const distance = Math.sqrt((attackX-player.x)**2 + (attackY-player.y)**2) 
-                if (distance <=attackRadius &&!isDashing) {
-                    playerHP = Math.max(0,playerHP-25)
-                    console.log(playerHP) 
-                    
+                if (distance <= boss.attackRadius && !isDashing) {
+                   playerHP = Math.max(0, playerHP - boss.attackDamage);
                 }
-                attackPhase="idle"
 
-                attackTimer = 0
+                boss.attackPhase = "idle";
+                boss.attackTimer = 0;
             }
-
-             if(bossHP===0 && gameStateRef.current ==="playing") {
+             if(boss.hp===0 && gameStateRef.current ==="playing") {
                 gameStateRef.current = "won"
                 setGameState("won")
             }
@@ -911,14 +989,31 @@ function BossForgeCanvas() {
                 ctx.fill()
             }
             // Draw Boss 
-            ctx.fillStyle = "#ef4444";
-            ctx.beginPath() 
-            ctx.arc(b_x,bossY,30,0,Math.PI*2) 
-            ctx.fill()
+            if(boss.hp>0){
+                const isAttacking= boss.attackPhase !=="idle" 
+
+                const currentSprite = isAttacking ? bossAttackSprite : bossIdleSprite
+
+                const currentFrame = isAttacking?bossAttackFrame : bossIdleFrame
+
+                if(currentSprite.complete && currentSprite.naturalWidth > 0 ){
+                    const frameWidth = currentSprite.naturalWidth / (
+                    isAttacking ? totalBossAttackFrames : totalBossIdleFrames
+                        );
+
+                const sourceX = currentFrame * frameWidth;
+                    ctx.drawImage(
+                        currentSprite,
+                        sourceX,350,frameWidth, 400 ,
+                        boss.x - 95 , boss.y-110, 
+                        190,220
+                    )
+                } 
+}
 
 
             // Boss Health Bar
-            const bossPercent = bossHP / 100;
+            const bossPercent = Math.max(0, boss.hp / boss.maxHP);
 
             ctx.save();
 
@@ -944,9 +1039,9 @@ function BossForgeCanvas() {
             ctx.restore();
             
             // BOSS ATTACK WARNING
-            if (attackPhase ==="telegraph") {
+            if (boss.attackPhase ==="telegraph") {
                 ctx.beginPath() 
-                ctx.arc(attackX,attackY,50,0,Math.PI*2)
+                ctx.arc(boss.attackX,boss.attackY,boss.attackRadius,0,Math.PI*2)
                 ctx.fillStyle = "rgba(239,69,69,0.3)"
                 ctx.fill() 
                 ctx.strokeStyle = "#ef4444" 
