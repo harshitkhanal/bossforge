@@ -10,6 +10,7 @@ function BossForgeCanvas() {
         a:false,
         s:false,
         d:false,
+        space:false
     })
     const isPaused = useRef(false)
 
@@ -30,6 +31,9 @@ function BossForgeCanvas() {
     const handleKeyDown = (e) => {
     const key = e.key.toLowerCase();
 
+        if (e.code === "Space") {
+            keys.current.space = true;
+        }
         if (key in keys.current) {
             keys.current[key] = true;
         }
@@ -37,6 +41,9 @@ function BossForgeCanvas() {
     const handleKeyUp = (e) =>{
        const key = e.key.toLowerCase();
 
+       if (e.code === "Space") {
+           keys.current.space = false;
+       }
         if (key in keys.current) {
             keys.current[key] = false;
         }
@@ -52,7 +59,8 @@ function BossForgeCanvas() {
             w:false,
             a:false, 
             s:false, 
-            d:false
+            d:false,
+            space:false
         }
     }
 
@@ -81,23 +89,27 @@ function BossForgeCanvas() {
     };
     },[])
 
-    useEffect(()=>{
-        const handleVisibilityChange = ()=>{
-            isPaused.current = document.hidden
-            keys.current = {
-            w:false,
-            a:false, 
-            s:false, 
-            d:false
-        }
-        isPaused.current = document.hidden
-        document.addEventListener("visibilitychange",handleVisibilityChange)
+    useEffect(() => {
+        const handleVisibilityChange = () => {
+            isPaused.current = document.hidden;
 
-        return ()=>{
-            document.removeEventListener("visibilitychange",handleVisibilityChange)
-        }
-        }
-    },[])
+            keys.current = {
+                w: false,
+                a: false,
+                s: false,
+                d: false,
+                space:false
+            };
+        };
+
+        isPaused.current = document.hidden;
+
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+
+        return () => {
+            document.removeEventListener("visibilitychange", handleVisibilityChange);
+        };
+    }, []);
     useEffect(()=>{
         const canvas = canvasRef.current;
         const ctx = canvas.getContext("2d")
@@ -122,12 +134,70 @@ function BossForgeCanvas() {
         const projectileSpeed = 600
         let bossHP = 100 
 
+        let isDashing = false
+        let dashTimer = 0 
+        
+        let dashDirection = {x:1,y:0} 
+        
+        const dashDuration = 0.25 
+        const dashCooldownTime = 1 
+        let dashCooldown = dashCooldownTime 
+        const dashSpeed = 800
+        let previousSpaceState = false
+
+        const playerSprite = new Image()
+        playerSprite.src = "/sprites/player/idle.png"
+        let idleFrame = 0 
+        let idleFrameTimer = 0 
+
+        const frameDuration = 0.2 
+        const totalIdleFrames = 4 
+
+        let walkFrame = 0 
+        let walkFrameTimer = 0 
+
+        const walkFrameDuration = 0.12 
+        const totalWalkFrames = 4
 
 
+        const walkSprite = new Image() 
+        walkSprite.src = "/sprites/player/walking.png" 
+        let facingDirection = 1 
+
+        let shootingSprite = new Image() 
+        shootingSprite.src = "/sprites/player/shooting.png"
+        let shootingFrame = 0;
+        let shootingFrameTimer = 0;
+
+        const shootingFrameDuration = 0.1;
+        const totalShootingFrames = 4;
+        let isShooting = false 
+        let shootTimer = 0 
+
+        const shootAnimationDuration = 0.4
+
+        let isMoving = false 
+
+        const dashSprite = new Image();
+        dashSprite.src = "/sprites/player/dash.png";
+
+        let dashFrame = 0;
+        let dashFrameTimer = 0;
+
+        const dashFrameDuration = 0.04;
+        const totalDashFrames = 4;
+
+
+        let enemies = []
+        const enemySpeed = 100 
+        const enemyRadius =14 
+
+        let enemySpawnTimer = 0 
+        const enemySpawnInterval = 3 
         // for updating character states
         const update = (dt) =>{
             if (gameStateRef.current !== "playing") return;
-         
+            
 
 
             // Stop the boss if helth drops below 0 
@@ -143,42 +213,19 @@ function BossForgeCanvas() {
                 }
             }
 
-            if(attackPhase=="idle") {
-                attackTimer +=dt 
-                if(attackTimer >= 2) {
-                    attackPhase = "telegraph" 
-                    attackX = player.x 
-                    attackY = player.y
-                    attackTimer= 0
-                }
-            }
-            if (attackPhase ==="telegraph") {
-                attackTimer+=dt
-                    
-                
-                if (attackTimer >=1) {
-                    attackPhase = "detonate" 
-                    attackTimer = 0 
-                }
-            }
-
-            if (attackPhase==="detonate") {
-                const distance = Math.sqrt((attackX-player.x)**2 + (attackY-player.y)**2) 
-                if (distance <=attackRadius) {
-                    playerHP = Math.max(0,playerHP-25)
-                    console.log(playerHP) 
-                    
-                }
-                attackPhase="idle"
-
-                attackTimer = 0
-            }
+          
 
             if (playerHP === 0 && gameStateRef.current === "playing") {
                     gameStateRef.current = "lost";
                     setGameState("lost");
                 }
+            
 
+            idleFrameTimer +=dt 
+            while (idleFrameTimer >= frameDuration) {
+                idleFrame = (idleFrame + 1) % totalIdleFrames;
+                idleFrameTimer -= frameDuration;
+            }
               // Nice term to remember : Clamping : Math.max(40,Math.min(b_x,760))
             
             // Defining position vectors
@@ -186,7 +233,9 @@ function BossForgeCanvas() {
             let dy = 0 
 
             // Updating position vectors based on Key input 
-
+            
+            const spacePressed = keys.current.space && !previousSpaceState
+            previousSpaceState = keys.current.space
             if (keys.current.w) {
                 dy -=1 
             }
@@ -203,24 +252,72 @@ function BossForgeCanvas() {
                 dx += 1;
             }
 
+            if(dx<0) facingDirection = -1 
+            else if (dx>0) facingDirection = 1 
 
-            // Before if the player tend to move diagonally , its 
-            // speed was rt(2) times which is unfair .
-            //  so Here comes the normalization
             const magnitude = Math.sqrt(dx*dx+dy*dy)
+            isMoving = magnitude >0
 
             if (magnitude>0) {
                 dx /= magnitude
                 dy/=magnitude
+
+                dashDirection.x = dx 
+                dashDirection.y = dy
             }
+
+
+            if (isMoving) {
+                walkFrameTimer +=dt 
+                while (walkFrameTimer >= walkFrameDuration) {
+                    walkFrame = (walkFrame+1) % totalWalkFrames;
+                    walkFrameTimer -= walkFrameDuration
+                }
+            }else{
+                walkFrame = 0 
+                walkFrameTimer = 0
+            }
+            if (spacePressed && !isDashing && dashCooldown>=dashCooldownTime) {
+                isDashing= true
+                dashCooldown=0
+                dashTimer = 0
+            }
+
+
+            if (isDashing){
+                    player.x += dashDirection.x * dashSpeed*dt 
+                    player.y += dashDirection.y * dashSpeed*dt 
+                    dashTimer += dt
+                    if (dashTimer >=dashDuration){
+                        isDashing = false
+                    }
+            }else{
+                // Before if the player tend to move diagonally , its 
+                // speed was rt(2) times which is unfair .
+                //  so Here comes the normalization
 
             // Updating player position with normalized movement vector 
             player.x += dx*playerspeed*dt 
             player.y += dy*playerspeed*dt
 
-              // Player boundary
+        }
+
+        if (isDashing) {
+            dashFrameTimer +=dt 
+            while(dashFrameTimer >= dashFrameDuration) {
+                dashFrame =(dashFrame +1) % totalDashFrames
+                dashFrameTimer -= dashFrameDuration
+            }
+        }else{
+            dashFrame = 0 
+            dashFrameTimer = 0 
+        }
+                // Player boundary
             player.x = Math.max(25, Math.min(player.x, 775));
             player.y = Math.max(25, Math.min(player.y, 455));
+                dashCooldown += dt
+
+         
 
             // Aiming 
 
@@ -239,7 +336,29 @@ function BossForgeCanvas() {
                     vx:aim.x *projectileSpeed, 
                     vy:aim.y*projectileSpeed
                 })
+                isShooting = true 
+                shootTimer = 0
             shootRequested.current = false
+            }
+
+            if (isShooting) {
+                shootTimer += dt 
+
+                if(shootTimer >=shootAnimationDuration) {
+                    isShooting = false
+                }
+            }
+
+            if (isShooting) {
+                shootingFrameTimer +=dt 
+
+                while(shootingFrameTimer >= shootingFrameDuration) {
+                    shootingFrame = (shootingFrame +1) %totalShootingFrames
+                    shootingFrameTimer -= shootingFrameDuration
+                }
+            }else{
+                shootingFrame = 0 
+                shootingFrameTimer = 0
             }
 
             for (const projectile of projectiles){ 
@@ -265,6 +384,37 @@ function BossForgeCanvas() {
             
           }))
 
+            if(attackPhase=="idle") {
+                attackTimer +=dt 
+                if(attackTimer >= 2) {
+                    attackPhase = "telegraph" 
+                    attackX = player.x 
+                    attackY = player.y
+                    attackTimer= 0
+                }
+            }
+            else if (attackPhase ==="telegraph") {
+                attackTimer+=dt
+                    
+                
+                if (attackTimer >=1) {
+                    attackPhase = "detonate" 
+                    attackTimer = 0 
+                }
+            }
+
+           else if (attackPhase==="detonate") {
+                const distance = Math.sqrt((attackX-player.x)**2 + (attackY-player.y)**2) 
+                if (distance <=attackRadius &&!isDashing) {
+                    playerHP = Math.max(0,playerHP-25)
+                    console.log(playerHP) 
+                    
+                }
+                attackPhase="idle"
+
+                attackTimer = 0
+            }
+
              if(bossHP===0 && gameStateRef.current ==="playing") {
                 gameStateRef.current = "won"
                 setGameState("won")
@@ -283,10 +433,66 @@ function BossForgeCanvas() {
             ctx.strokeRect(10,10,780,460)
 
             // Draw Player 
-            ctx.fillStyle = "#25a7df"
-            ctx.beginPath()
-            ctx.arc(player.x,player.y,15,0,Math.PI*2) 
-            ctx.fill()
+
+            if (isDashing && dashSprite.complete && dashSprite.naturalWidth > 0) {
+                        ctx.save();
+
+                        ctx.translate(player.x, player.y);
+                        ctx.scale(facingDirection, 1);
+
+                        const sourceX = dashFrame * 256;
+
+                        ctx.drawImage(
+                            dashSprite,
+                            sourceX, 350, 256, 400,
+                            -32, -64, 80, 128
+                        );
+
+                        ctx.restore();
+                    }
+                 else if (isShooting && shootingSprite.complete && shootingSprite.naturalWidth > 0) {
+
+                ctx.save();
+                ctx.translate(player.x, player.y);
+                ctx.scale(facingDirection, 1);
+
+                const sourceX = shootingFrame * 256;
+
+                ctx.drawImage(
+                    shootingSprite,
+                    sourceX, 350, 256, 400,
+                    -32, -64, 80, 128
+                );
+
+                ctx.restore();
+
+            } else if (isMoving && walkSprite.complete && walkSprite.naturalWidth > 0) {
+            ctx.save() 
+            ctx.translate(player.x,player.y) 
+            ctx.scale(facingDirection,1)
+                ctx.drawImage(
+                    walkSprite,
+                    walkFrame*256, 350, 256, 400,
+                    - 32,- 64,
+                    80, 128
+                )
+                ctx.restore()
+            } else if (playerSprite.complete && playerSprite.naturalWidth > 0) {
+                ctx.save() 
+                ctx.translate(player.x,player.y) 
+                ctx.scale(facingDirection,1)
+                const sourceX = idleFrame * 256;
+
+                ctx.drawImage(
+                    playerSprite,
+                    sourceX, 350, 256, 400,
+                    - 32, - 64,
+                    80, 128
+                )
+                ctx.restore()
+            }
+
+
             // Draw player Health 
              ctx.fillStyle = "#252a35"
             ctx.fillRect(100,30,150,25)
@@ -295,16 +501,18 @@ function BossForgeCanvas() {
             ctx.strokeRect(100,30,150,25)
             ctx.fillStyle = "#44ec1a" 
             ctx.fillRect(100,30,playerHP*1.5,25)
+
+
             // Draw aiming direction 
 
-            ctx.strokeStyle = "#ffffff"
-            ctx.lineWidth = 3
+            // ctx.strokeStyle = "#ffffff"
+            // ctx.lineWidth = 3
 
-            ctx.beginPath()
-            ctx.moveTo(player.x,player.y) 
-            ctx.lineTo(player.x + aim.x *55 , player.y + aim.y*55) 
+            // ctx.beginPath()
+            // ctx.moveTo(player.x,player.y) 
+            // ctx.lineTo(player.x + aim.x *55 , player.y + aim.y*55) 
 
-            ctx.stroke()
+            // ctx.stroke()
 
             // Draw Projectiles
 
